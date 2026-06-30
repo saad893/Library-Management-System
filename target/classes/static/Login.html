@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LibraryMS — Login</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; background:var(--bg); padding:1rem; }
+    body::before { content:''; position:fixed; top:-120px; left:50%; transform:translateX(-50%); width:600px; height:400px; background:radial-gradient(ellipse, rgba(201,168,76,0.07) 0%, transparent 65%); pointer-events:none; }
+    .login-wrapper { width:100%; max-width:420px; animation:fadeUp 0.5s ease both; }
+    .login-logo { text-align:center; margin-bottom:2.5rem; }
+    .login-logo .logo-icon { width:60px; height:60px; background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:26px; margin:0 auto 1rem; box-shadow:0 8px 30px rgba(201,168,76,0.25); }
+    .login-logo h1 { font-family:'Playfair Display',serif; font-size:1.6rem; color:var(--text); }
+    .login-logo p { color:var(--muted); font-size:.85rem; margin-top:4px; }
+    .login-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:2.25rem; box-shadow:0 8px 48px rgba(0,0,0,0.5); }
+    .login-card h2 { font-family:'Playfair Display',serif; font-size:1.25rem; margin-bottom:1.75rem; }
+    .login-card .btn-primary { width:100%; padding:12px; font-size:.95rem; margin-top:.5rem; }
+    .login-hint { text-align:center; margin-top:1.25rem; font-size:.8rem; color:var(--muted); background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 14px; }
+    .login-hint strong { color:var(--accent2); }
+    .input-icon-wrap { position:relative; }
+    .input-icon-wrap input { padding-left:40px; }
+    .input-icon-wrap .icon { position:absolute; left:13px; top:50%; transform:translateY(-50%); font-size:15px; pointer-events:none; color:var(--muted); }
+    .toggle-pw { position:absolute; right:12px; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--muted); font-size:15px; background:none; border:none; padding:0; }
+    .error-msg { background:rgba(224,92,92,0.1); border:1px solid rgba(224,92,92,0.25); color:var(--danger); border-radius:8px; padding:10px 14px; font-size:.85rem; margin-bottom:1rem; display:none; }
+    .error-msg.show { display:block; }
+    .spinner { display:inline-block; width:16px; height:16px; border:2px solid rgba(0,0,0,0.3); border-top-color:#000; border-radius:50%; animation:spin .6s linear infinite; margin-right:6px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="login-wrapper">
+  <div class="login-logo">
+    <div class="logo-icon">📚</div>
+    <h1>LibraryMS</h1>
+    <p>Library Management System</p>
+  </div>
+  <div class="login-card">
+    <h2>Welcome back</h2>
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="form-group">
+      <label class="form-label" for="username">Username</label>
+      <div class="input-icon-wrap">
+        <span class="icon">👤</span>
+        <input type="text" id="username" placeholder="Enter username" autocomplete="username"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="password">Password</label>
+      <div class="input-icon-wrap">
+        <span class="icon">🔒</span>
+        <input type="password" id="password" placeholder="Enter password" autocomplete="current-password"/>
+        <button class="toggle-pw" onclick="togglePw()" type="button" id="toggleBtn">👁️</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">Sign In →</button>
+    <div class="login-hint">Default: <strong>admin</strong> / <strong>admin123</strong></div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:8080';
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+  function togglePw() {
+    const pw = document.getElementById('password');
+    const btn = document.getElementById('toggleBtn');
+    pw.type = pw.type === 'password' ? 'text' : 'password';
+    btn.textContent = pw.type === 'password' ? '👁️' : '🙈';
+  }
+
+  function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+    const errEl    = document.getElementById('errorMsg');
+    const btn      = document.getElementById('loginBtn');
+
+    errEl.classList.remove('show');
+
+    if (!username || !password) {
+      errEl.textContent = '⚠️ Please enter both username and password.';
+      errEl.classList.add('show');
+      return;
+    }
+
+    btn.innerHTML = '<span class="spinner"></span>Signing in…';
+    btn.disabled  = true;
+
+    fetch(API + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        sessionStorage.setItem('lms_user', JSON.stringify({
+          username: data.username,
+          role:     data.role,
+          userId:   data.userId
+        }));
+        window.location.href = 'index.html';
+      } else {
+        errEl.textContent = '❌ Invalid username or password.';
+        errEl.classList.add('show');
+        btn.innerHTML = 'Sign In →';
+        btn.disabled  = false;
+      }
+    })
+    .catch(() => {
+      // Offline fallback for demo
+      if (username === 'admin' && password === 'admin123') {
+        sessionStorage.setItem('lms_user', JSON.stringify({ username:'admin', role:'admin', userId:1 }));
+        window.location.href = 'index.html';
+      } else {
+        errEl.textContent = '❌ Invalid credentials or server offline.';
+        errEl.classList.add('show');
+        btn.innerHTML = 'Sign In →';
+        btn.disabled  = false;
+      }
+    });
+  }
+</script>
+</body>
+</html>

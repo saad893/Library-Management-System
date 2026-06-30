@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LibraryMS — Books</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html"><div class="brand-icon">📚</div><span class="brand-name">LibraryMS</span></a>
+  <ul class="nav-links">
+    <li><a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a></li>
+    <li><a href="books.html" class="active"><span class="nav-icon">📖</span> Books</a></li>
+    <li><a href="members.html"><span class="nav-icon">👥</span> Members</a></li>
+    <li><a href="transaction.html"><span class="nav-icon">🔄</span> Transactions</a></li>
+    <li><a href="reports.html"><span class="nav-icon">📊</span> Reports</a></li>
+    <li><a href="#" onclick="logout()" style="color:var(--danger)!important;"><span class="nav-icon">🚪</span> Logout</a></li>
+  </ul>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header fade-up">
+    <div><h1>Books</h1><p>Add and manage the library book catalogue</p></div>
+  </div>
+
+  <div class="grid-2">
+    <!-- FORM PANEL -->
+    <div class="card fade-up-2">
+      <div class="card-title" id="formTitle">Add New Book</div>
+      <div id="formAlert" class="alert"></div>
+      <input type="hidden" id="bookId"/>
+
+      <div class="form-group">
+        <label class="form-label">Book Title *</label>
+        <input type="text" id="title" placeholder="e.g. Introduction to Algorithms"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ISBN *</label>
+        <input type="text" id="isbn" placeholder="e.g. 978-0-262-03384-8"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select id="categoryId">
+          <option value="">Select Category</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Edition</label>
+        <input type="text" id="edition" placeholder="e.g. 4th"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Total Copies *</label>
+        <input type="number" id="totalCopies" placeholder="1" min="1" value="1"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rack No.</label>
+        <input type="text" id="rackNo" placeholder="e.g. A1"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea id="description" placeholder="Brief description…"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="saveBook()">💾 Save Book</button>
+        <button class="btn btn-outline" onclick="clearForm()">✕ Clear</button>
+      </div>
+    </div>
+
+    <!-- TABLE PANEL -->
+    <div class="card fade-up-3">
+      <div class="card-title">Book Catalogue</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Title</th><th>ISBN</th><th>Category</th><th>Copies</th><th>Avail.</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="bookTableBody">
+            <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem;">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 LibraryMS — University Project | DBS26CE4thAF001</footer>
+
+<script>
+  const API = 'http://localhost:8080';
+  if (!sessionStorage.getItem('lms_user')) window.location.href = 'login.html';
+  function logout() { sessionStorage.removeItem('lms_user'); window.location.href = 'login.html'; }
+
+  function showAlert(msg, type) {
+    const el = document.getElementById('formAlert');
+    el.textContent = msg;
+    el.className = 'alert show alert-' + type;
+    setTimeout(() => el.className = 'alert', 4000);
+  }
+
+  // Load categories from backend
+  function loadCategories(selectedId) {
+    fetch(API + '/books/categories')
+      .then(r => r.json())
+      .then(cats => {
+        const sel = document.getElementById('categoryId');
+        sel.innerHTML = '<option value="">Select Category</option>';
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.categoryId;
+          opt.textContent = c.categoryName;
+          if (selectedId && c.categoryId == selectedId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }).catch(() => {});
+  }
+
+  function loadBooks() {
+    fetch(API + '/books/all')
+      .then(r => r.json())
+      .then(books => renderTable(books))
+      .catch(() => {
+        document.getElementById('bookTableBody').innerHTML =
+          '<tr><td colspan="7" style="text-align:center;color:var(--danger);padding:2rem;">⚠️ Cannot connect to backend</td></tr>';
+      });
+  }
+
+  function renderTable(books) {
+    const tbody = document.getElementById('bookTableBody');
+    if (!books || books.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem;">No books found</td></tr>';
+      return;
+    }
+    tbody.innerHTML = books.map((b, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${b.title}</strong></td>
+        <td style="color:var(--muted);font-size:.8rem;">${b.isbn}</td>
+        <td>${b.categoryName || '—'}</td>
+        <td>${b.totalCopies}</td>
+        <td><span class="badge ${b.available > 0 ? 'badge-green' : 'badge-red'}">${b.available}</span></td>
+        <td>
+          <button class="btn btn-outline btn-sm" onclick="editBook(${JSON.stringify(b).replace(/"/g,'&quot;')})">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteBook(${b.bookId})">🗑️</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function saveBook() {
+    const bookId      = document.getElementById('bookId').value;
+    const title       = document.getElementById('title').value.trim();
+    const isbn        = document.getElementById('isbn').value.trim();
+    const categoryId  = document.getElementById('categoryId').value || null;
+    const edition     = document.getElementById('edition').value.trim();
+    const totalCopies = parseInt(document.getElementById('totalCopies').value) || 1;
+    const rackNo      = document.getElementById('rackNo').value.trim();
+    const description = document.getElementById('description').value.trim();
+
+    if (!title) { showAlert('Book title is required.', 'error'); return; }
+    if (!isbn)  { showAlert('ISBN is required.', 'error'); return; }
+    if (totalCopies < 1) { showAlert('Total copies must be at least 1.', 'error'); return; }
+
+    const book = { title, isbn, categoryId, edition, totalCopies, rackNo, description };
+
+    if (bookId) {
+      book.bookId = parseInt(bookId);
+      fetch(API + '/books/update', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(book)
+      }).then(r => r.json()).then(d => { showAlert(d.message, 'success'); clearForm(); loadBooks(); })
+        .catch(e => showAlert('Error: ' + e.message, 'error'));
+    } else {
+      fetch(API + '/books/add', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(book)
+      }).then(r => r.json()).then(d => { showAlert(d.message || d.error, d.error ? 'error' : 'success'); if (!d.error) { clearForm(); loadBooks(); } })
+        .catch(e => showAlert('Error: ' + e.message, 'error'));
+    }
+  }
+
+  function editBook(b) {
+    document.getElementById('bookId').value        = b.bookId;
+    document.getElementById('title').value         = b.title;
+    document.getElementById('isbn').value          = b.isbn;
+    document.getElementById('edition').value       = b.edition || '';
+    document.getElementById('totalCopies').value   = b.totalCopies;
+    document.getElementById('rackNo').value        = b.rackNo || '';
+    document.getElementById('description').value   = b.description || '';
+    loadCategories(b.categoryId);
+    document.getElementById('formTitle').textContent = '✏️ Edit Book';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function deleteBook(id) {
+    if (!confirm('Delete this book?')) return;
+    fetch(API + '/books/delete/' + id, { method: 'DELETE' })
+      .then(r => r.json())
+      .then(d => { showAlert(d.message || d.error, d.error ? 'error' : 'success'); loadBooks(); })
+      .catch(e => showAlert('Error: ' + e.message, 'error'));
+  }
+
+  function clearForm() {
+    ['bookId','title','isbn','edition','rackNo','description'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('totalCopies').value = '1';
+    document.getElementById('categoryId').value  = '';
+    document.getElementById('formTitle').textContent = 'Add New Book';
+  }
+
+  loadCategories();
+  loadBooks();
+</script>
+</body>
+</html>

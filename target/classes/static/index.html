@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LibraryMS — Dashboard</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+ 
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html">
+    <div class="brand-icon">📚</div>
+    <span class="brand-name">LibraryMS</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="index.html" class="active"><span class="nav-icon">🏠</span> Dashboard</a></li>
+    <li><a href="books.html"><span class="nav-icon">📖</span> Books</a></li>
+    <li><a href="members.html"><span class="nav-icon">👥</span> Members</a></li>
+    <li><a href="transaction.html"><span class="nav-icon">🔄</span> Transactions</a></li>
+    <li><a href="reports.html"><span class="nav-icon">📊</span> Reports</a></li>
+    <li><a href="#" onclick="logout()" style="color:var(--danger)!important;"><span class="nav-icon">🚪</span> Logout</a></li>
+  </ul>
+</nav>
+ 
+<div class="page-wrapper">
+  <div class="hero fade-up">
+    <h1>Library Management<br>System</h1>
+    <p>Manage books, members, and transactions from one central dashboard.</p>
+    <p style="color:var(--muted);font-size:.85rem;">Logged in as: <strong id="loggedUser" style="color:var(--accent2);">—</strong></p>
+  </div>
+ 
+  <div class="grid-4 fade-up-2">
+    <a class="stat-card" href="books.html">
+      <div class="stat-icon">📖</div>
+      <div class="stat-value" id="statBooks">—</div>
+      <div class="stat-label">Total Books</div>
+    </a>
+    <a class="stat-card" href="members.html">
+      <div class="stat-icon">👥</div>
+      <div class="stat-value" id="statMembers">—</div>
+      <div class="stat-label">Members</div>
+    </a>
+    <a class="stat-card" href="transaction.html">
+      <div class="stat-icon">🔄</div>
+      <div class="stat-value" id="statIssued">—</div>
+      <div class="stat-label">Active Issues</div>
+    </a>
+    <a class="stat-card" href="transaction.html" style="border-color:rgba(224,92,92,0.2);">
+      <div class="stat-icon">⚠️</div>
+      <div class="stat-value" id="statOverdue" style="color:var(--danger);">—</div>
+      <div class="stat-label">Overdue</div>
+    </a>
+  </div>
+ 
+  <hr class="section-divider fade-up-3"/>
+ 
+  <div class="grid-2 fade-up-4">
+    <a class="card" href="books.html" style="text-decoration:none;">
+      <div class="card-title">Manage Books</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.6;">Add, edit, and remove books from the catalogue. Track copies and categories.</p>
+      <div class="btn-row"><span class="btn btn-primary btn-sm">Go to Books →</span></div>
+    </a>
+    <a class="card" href="members.html" style="text-decoration:none;">
+      <div class="card-title">Manage Members</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.6;">Register new members, edit profiles, view borrowing history.</p>
+      <div class="btn-row"><span class="btn btn-primary btn-sm">Go to Members →</span></div>
+    </a>
+    <a class="card" href="transaction.html" style="text-decoration:none;">
+      <div class="card-title">Issue / Return Books</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.6;">Issue books to members and process returns. Auto-calculates fines.</p>
+      <div class="btn-row"><span class="btn btn-outline btn-sm">Go to Transactions →</span></div>
+    </a>
+    <a class="card" href="reports.html" style="text-decoration:none;">
+      <div class="card-title">Generate Reports</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.6;">Export books, members, and fine reports as downloadable PDF files.</p>
+      <div class="btn-row"><span class="btn btn-outline btn-sm">View Reports →</span></div>
+    </a>
+  </div>
+</div>
+ 
+<footer>© 2025 LibraryMS — University Project | DBS26CE4thAF001</footer>
+ 
+<script>
+  const API = 'http://localhost:8080';
+  const session = JSON.parse(sessionStorage.getItem('lms_user') || 'null');
+  if (!session) window.location.href = 'login.html';
+ 
+  document.getElementById('loggedUser').textContent = session?.username || 'admin';
+ 
+  function logout() {
+    sessionStorage.removeItem('lms_user');
+    window.location.href = 'login.html';
+  }
+ 
+  fetch(API + '/dashboard/stats')
+    .then(r => r.json())
+    .then(s => {
+      document.getElementById('statBooks').textContent   = s.totalBooks;
+      document.getElementById('statMembers').textContent = s.totalMembers;
+      document.getElementById('statIssued').textContent  = s.activeIssues;
+      document.getElementById('statOverdue').textContent = s.overdueCount;
+    })
+    .catch(() => {
+      ['statBooks','statMembers','statIssued','statOverdue']
+        .forEach(id => document.getElementById(id).textContent = '—');
+    });
+</script>
+</body>
+</html>

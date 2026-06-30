@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LibraryMS — Members</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html"><div class="brand-icon">📚</div><span class="brand-name">LibraryMS</span></a>
+  <ul class="nav-links">
+    <li><a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a></li>
+    <li><a href="books.html"><span class="nav-icon">📖</span> Books</a></li>
+    <li><a href="members.html" class="active"><span class="nav-icon">👥</span> Members</a></li>
+    <li><a href="transaction.html"><span class="nav-icon">🔄</span> Transactions</a></li>
+    <li><a href="reports.html"><span class="nav-icon">📊</span> Reports</a></li>
+    <li><a href="#" onclick="logout()" style="color:var(--danger)!important;"><span class="nav-icon">🚪</span> Logout</a></li>
+  </ul>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header fade-up">
+    <div><h1>Members</h1><p>Register and manage library members</p></div>
+  </div>
+
+  <div class="grid-2">
+    <!-- FORM PANEL -->
+    <div class="card fade-up-2">
+      <div class="card-title" id="formTitle">Register New Member</div>
+      <div id="memberAlert" class="alert"></div>
+      <input type="hidden" id="memberId"/>
+
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input type="text" id="fullName" placeholder="e.g. Ahmed Khan"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address *</label>
+        <input type="email" id="email" placeholder="e.g. ahmed@uni.edu"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input type="text" id="phone" placeholder="e.g. 0300-1234567"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date of Birth</label>
+        <input type="date" id="dob"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gender *</label>
+        <div class="radio-group">
+          <label class="radio-label"><input type="radio" name="gender" value="Male"/> Male</label>
+          <label class="radio-label"><input type="radio" name="gender" value="Female"/> Female</label>
+          <label class="radio-label"><input type="radio" name="gender" value="Other"/> Other</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <textarea id="address" placeholder="Residential address…"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="check-label">
+          <input type="checkbox" id="isActive" checked/> Active Membership
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="saveMember()">💾 Save Member</button>
+        <button class="btn btn-outline" onclick="clearForm()">✕ Clear</button>
+      </div>
+    </div>
+
+    <!-- TABLE PANEL -->
+    <div class="card fade-up-3">
+      <div class="card-title">Registered Members</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Name</th><th>Email</th><th>Gender</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="memberTableBody">
+            <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem;">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 LibraryMS — University Project | DBS26CE4thAF001</footer>
+
+<script>
+  const API = 'http://localhost:8080';
+  if (!sessionStorage.getItem('lms_user')) window.location.href = 'login.html';
+  function logout() { sessionStorage.removeItem('lms_user'); window.location.href = 'login.html'; }
+
+  function showAlert(msg, type) {
+    const el = document.getElementById('memberAlert');
+    el.textContent = msg;
+    el.className = 'alert show alert-' + type;
+    setTimeout(() => el.className = 'alert', 4000);
+  }
+
+  function loadMembers() {
+    fetch(API + '/members/all')
+      .then(r => r.json())
+      .then(members => renderTable(members))
+      .catch(() => {
+        document.getElementById('memberTableBody').innerHTML =
+          '<tr><td colspan="6" style="text-align:center;color:var(--danger);padding:2rem;">⚠️ Cannot connect to backend</td></tr>';
+      });
+  }
+
+  function renderTable(members) {
+    const tbody = document.getElementById('memberTableBody');
+    if (!members || members.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem;">No members found</td></tr>';
+      return;
+    }
+    tbody.innerHTML = members.map((m, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${m.fullName}</strong></td>
+        <td style="color:var(--muted);font-size:.85rem;">${m.email}</td>
+        <td>${m.gender || '—'}</td>
+        <td><span class="badge ${m.active ? 'badge-green' : 'badge-red'}">${m.active ? 'Active' : 'Inactive'}</span></td>
+        <td>
+          <button class="btn btn-outline btn-sm" onclick="editMember(${JSON.stringify(m).replace(/"/g,'&quot;')})">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteMember(${m.memberId})">🗑️</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function saveMember() {
+    const memberId = document.getElementById('memberId').value;
+    const fullName = document.getElementById('fullName').value.trim();
+    const email    = document.getElementById('email').value.trim();
+    const phone    = document.getElementById('phone').value.trim();
+    const dob      = document.getElementById('dob').value;
+    const gender   = document.querySelector('input[name="gender"]:checked')?.value || '';
+    const address  = document.getElementById('address').value.trim();
+    const active   = document.getElementById('isActive').checked;
+
+    if (!fullName) { showAlert('Full name is required.', 'error'); return; }
+    if (!email || !email.includes('@')) { showAlert('Valid email is required.', 'error'); return; }
+    if (!gender) { showAlert('Please select gender.', 'error'); return; }
+
+    const member = { fullName, email, phone, dob, gender, address, active };
+
+    if (memberId) {
+      member.memberId = parseInt(memberId);
+      fetch(API + '/members/update', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(member)
+      }).then(r => r.json()).then(d => { showAlert(d.message || d.error, d.error ? 'error' : 'success'); clearForm(); loadMembers(); })
+        .catch(e => showAlert('Error: ' + e.message, 'error'));
+    } else {
+      fetch(API + '/members/add', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(member)
+      }).then(r => r.json()).then(d => { showAlert(d.message || d.error, d.error ? 'error' : 'success'); if (!d.error) { clearForm(); loadMembers(); } })
+        .catch(e => showAlert('Error: ' + e.message, 'error'));
+    }
+  }
+
+  function editMember(m) {
+    document.getElementById('memberId').value  = m.memberId;
+    document.getElementById('fullName').value  = m.fullName;
+    document.getElementById('email').value     = m.email;
+    document.getElementById('phone').value     = m.phone || '';
+    document.getElementById('dob').value       = m.dob || '';
+    document.getElementById('address').value   = m.address || '';
+    document.getElementById('isActive').checked = m.active;
+    if (m.gender) {
+      const radio = document.querySelector(`input[name="gender"][value="${m.gender}"]`);
+      if (radio) radio.checked = true;
+    }
+    document.getElementById('formTitle').textContent = '✏️ Edit Member';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function deleteMember(id) {
+    if (!confirm('Delete this member?')) return;
+    fetch(API + '/members/delete/' + id, { method: 'DELETE' })
+      .then(r => r.json())
+      .then(d => { showAlert(d.message || d.error, d.error ? 'error' : 'success'); loadMembers(); })
+      .catch(e => showAlert('Error: ' + e.message, 'error'));
+  }
+
+  function clearForm() {
+    ['memberId','fullName','email','phone','dob','address'].forEach(id => document.getElementById(id).value = '');
+    document.querySelectorAll('input[name="gender"]').forEach(r => r.checked = false);
+    document.getElementById('isActive').checked = true;
+    document.getElementById('formTitle').textContent = 'Register New Member';
+  }
+
+  loadMembers();
+</script>
+</body>
+</html>

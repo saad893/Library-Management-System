@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LibraryMS — Reports</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html"><div class="brand-icon">📚</div><span class="brand-name">LibraryMS</span></a>
+  <ul class="nav-links">
+    <li><a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a></li>
+    <li><a href="books.html"><span class="nav-icon">📖</span> Books</a></li>
+    <li><a href="members.html"><span class="nav-icon">👥</span> Members</a></li>
+    <li><a href="transaction.html"><span class="nav-icon">🔄</span> Transactions</a></li>
+    <li><a href="reports.html" class="active"><span class="nav-icon">📊</span> Reports</a></li>
+    <li><a href="#" onclick="logout()" style="color:var(--danger)!important;"><span class="nav-icon">🚪</span> Logout</a></li>
+  </ul>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header fade-up">
+    <div><h1>Reports</h1><p>Generate and download real PDF reports from the database</p></div>
+  </div>
+
+  <div class="grid-2">
+    <!-- CONTROLS PANEL -->
+    <div class="card fade-up-2">
+      <div class="card-title">Generate Report</div>
+      <div id="reportAlert" class="alert"></div>
+
+      <div class="form-group">
+        <label class="form-label">Report Type</label>
+        <select id="reportType" onchange="toggleDateRange()">
+          <option value="">— Select Report —</option>
+          <option value="books">📖 Book Catalogue Report</option>
+          <option value="members">👥 Member Report</option>
+          <option value="fines">💰 Fine / Overdue Report</option>
+        </select>
+      </div>
+
+      <!-- Date range — only shown for fine report -->
+      <div id="dateRange" style="display:none;">
+        <div class="form-group">
+          <label class="form-label">Date From</label>
+          <input type="date" id="dateFrom"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date To</label>
+          <input type="date" id="dateTo"/>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="downloadPdf()">⬇️ Download PDF</button>
+        <button class="btn btn-outline" onclick="openPdf()">👁️ Preview in Tab</button>
+      </div>
+    </div>
+
+    <!-- QUICK CARDS PANEL -->
+    <div style="display:flex;flex-direction:column;gap:1rem;" class="fade-up-3">
+      <div class="card" style="cursor:pointer;" onclick="quickDownload('books')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-size:1.8rem;">📖</div>
+          <div>
+            <div style="font-weight:600;margin-bottom:4px;">Book Report</div>
+            <div style="color:var(--muted);font-size:.85rem;">All books with copies, categories, availability.</div>
+          </div>
+          <div style="margin-left:auto;color:var(--muted);font-size:.85rem;">⬇️ PDF</div>
+        </div>
+      </div>
+      <div class="card" style="cursor:pointer;" onclick="quickDownload('members')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-size:1.8rem;">👥</div>
+          <div>
+            <div style="font-weight:600;margin-bottom:4px;">Member Report</div>
+            <div style="color:var(--muted);font-size:.85rem;">All members with status and joined date.</div>
+          </div>
+          <div style="margin-left:auto;color:var(--muted);font-size:.85rem;">⬇️ PDF</div>
+        </div>
+      </div>
+      <div class="card" style="cursor:pointer;" onclick="quickDownload('fines')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-size:1.8rem;">💰</div>
+          <div>
+            <div style="font-weight:600;margin-bottom:4px;">Fine Report (All Time)</div>
+            <div style="color:var(--muted);font-size:.85rem;">Outstanding and settled fines.</div>
+          </div>
+          <div style="margin-left:auto;color:var(--muted);font-size:.85rem;">⬇️ PDF</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 LibraryMS — University Project | DBS26CE4thAF001</footer>
+
+<script>
+  const API = 'http://localhost:8080';
+  if (!sessionStorage.getItem('lms_user')) window.location.href = 'login.html';
+  function logout() { sessionStorage.removeItem('lms_user'); window.location.href = 'login.html'; }
+
+  // Default date range — current month
+  const now = new Date();
+  document.getElementById('dateFrom').value = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+  document.getElementById('dateTo').value   = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+
+  function toggleDateRange() {
+    const type = document.getElementById('reportType').value;
+    document.getElementById('dateRange').style.display = type === 'fines' ? 'block' : 'none';
+  }
+
+  function showAlert(msg, type) {
+    const el = document.getElementById('reportAlert');
+    el.textContent = msg;
+    el.className = 'alert show alert-' + type;
+    setTimeout(() => el.className = 'alert', 4000);
+  }
+
+  function buildUrl(type) {
+    if (type === 'books')   return API + '/reports/books/pdf';
+    if (type === 'members') return API + '/reports/members/pdf';
+    if (type === 'fines') {
+      const from = document.getElementById('dateFrom').value || '2000-01-01';
+      const to   = document.getElementById('dateTo').value   || '2099-12-31';
+      return API + `/reports/fines/pdf?from=${from}&to=${to}`;
+    }
+    return null;
+  }
+
+  function downloadPdf() {
+    const type = document.getElementById('reportType').value;
+    if (!type) { showAlert('Please select a report type.', 'error'); return; }
+    const url = buildUrl(type);
+    triggerDownload(url, type + '-report.pdf');
+  }
+
+  function openPdf() {
+    const type = document.getElementById('reportType').value;
+    if (!type) { showAlert('Please select a report type.', 'error'); return; }
+    window.open(buildUrl(type), '_blank');
+  }
+
+  function quickDownload(type) {
+    const url = type === 'fines'
+      ? API + '/reports/fines/pdf?from=2000-01-01&to=2099-12-31'
+      : API + '/reports/' + type + '/pdf';
+    triggerDownload(url, type + '-report.pdf');
+  }
+
+  function triggerDownload(url, filename) {
+    showAlert('Generating PDF…', 'success');
+    const a = document.createElement('a');
+    a.href     = url;
+    a.download = filename;
+    a.click();
+  }
+</script>
+</body>
+</html>

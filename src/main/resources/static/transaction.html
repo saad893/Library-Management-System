@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LibraryMS — Transactions</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html"><div class="brand-icon">📚</div><span class="brand-name">LibraryMS</span></a>
+  <ul class="nav-links">
+    <li><a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a></li>
+    <li><a href="books.html"><span class="nav-icon">📖</span> Books</a></li>
+    <li><a href="members.html"><span class="nav-icon">👥</span> Members</a></li>
+    <li><a href="transaction.html" class="active"><span class="nav-icon">🔄</span> Transactions</a></li>
+    <li><a href="reports.html"><span class="nav-icon">📊</span> Reports</a></li>
+    <li><a href="#" onclick="logout()" style="color:var(--danger)!important;"><span class="nav-icon">🚪</span> Logout</a></li>
+  </ul>
+</nav>
+
+<div class="page-wrapper">
+  <div class="page-header fade-up">
+    <div><h1>Transactions</h1><p>Issue and return books. Fines are auto-calculated (PKR 10/day overdue).</p></div>
+  </div>
+
+  <div class="grid-2">
+    <!-- ISSUE FORM PANEL -->
+    <div class="card fade-up-2">
+      <div class="card-title">Issue Book</div>
+      <div id="txAlert" class="alert"></div>
+
+      <div class="form-group">
+        <label class="form-label">Select Member *</label>
+        <select id="txMember"><option value="">— Loading members… —</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Select Book *</label>
+        <select id="txBook"><option value="">— Loading books… —</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Issue Date</label>
+        <input type="date" id="txDate"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Due Date</label>
+        <input type="date" id="txDue"/>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="issueBook()">📤 Issue Book</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:1.5rem 0;"/>
+
+      <div class="card-title">Return Book</div>
+      <div class="form-group">
+        <label class="form-label">Select Active Transaction *</label>
+        <select id="returnTx"><option value="">— Select transaction —</option></select>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-success" onclick="returnBook()">📥 Return Book</button>
+      </div>
+    </div>
+
+    <!-- TABLE PANEL -->
+    <div class="card fade-up-3">
+      <div class="card-title">Transaction Log</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Member</th><th>Book</th><th>Issue Date</th><th>Due Date</th><th>Status</th></tr>
+          </thead>
+          <tbody id="txTableBody">
+            <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem;">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 LibraryMS — University Project | DBS26CE4thAF001</footer>
+
+<script>
+  const API = 'http://localhost:8080';
+  const session = JSON.parse(sessionStorage.getItem('lms_user') || 'null');
+  if (!session) window.location.href = 'login.html';
+  function logout() { sessionStorage.removeItem('lms_user'); window.location.href = 'login.html'; }
+
+  // Set default dates
+  const today = new Date().toISOString().split('T')[0];
+  const dueD  = new Date(); dueD.setDate(dueD.getDate() + 14);
+  document.getElementById('txDate').value = today;
+  document.getElementById('txDue').value  = dueD.toISOString().split('T')[0];
+
+  function showAlert(msg, type) {
+    const el = document.getElementById('txAlert');
+    el.textContent = msg;
+    el.className = 'alert show alert-' + type;
+    setTimeout(() => el.className = 'alert', 5000);
+  }
+
+  // Load members into dropdown
+  function loadMemberDropdown() {
+    fetch(API + '/members/all')
+      .then(r => r.json())
+      .then(members => {
+        const sel = document.getElementById('txMember');
+        sel.innerHTML = '<option value="">— Choose Member —</option>';
+        members.filter(m => m.active).forEach(m => {
+          sel.innerHTML += `<option value="${m.memberId}">${m.fullName}</option>`;
+        });
+      }).catch(() => {});
+  }
+
+  // Load available books into dropdown
+  function loadBookDropdown() {
+    fetch(API + '/books/all')
+      .then(r => r.json())
+      .then(books => {
+        const sel = document.getElementById('txBook');
+        sel.innerHTML = '<option value="">— Choose Book —</option>';
+        books.filter(b => b.available > 0).forEach(b => {
+          sel.innerHTML += `<option value="${b.bookId}">${b.title} (${b.available} avail.)</option>`;
+        });
+      }).catch(() => {});
+  }
+
+  // Load active transactions into return dropdown
+  function loadReturnDropdown() {
+    fetch(API + '/transactions/active')
+      .then(r => r.json())
+      .then(txs => {
+        const sel = document.getElementById('returnTx');
+        sel.innerHTML = '<option value="">— Select transaction —</option>';
+        txs.forEach(t => {
+          sel.innerHTML += `<option value="${t.txId}">#${t.txId} — ${t.memberName} | ${t.bookTitle} (due: ${t.dueDate})</option>`;
+        });
+      }).catch(() => {});
+  }
+
+  function loadTransactions() {
+    fetch(API + '/transactions/all')
+      .then(r => r.json())
+      .then(txs => {
+        const tbody = document.getElementById('txTableBody');
+        if (!txs || txs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem;">No transactions found</td></tr>';
+          return;
+        }
+        const statusBadge = { Issued:'badge-gold', Returned:'badge-green', Overdue:'badge-red', Lost:'badge-red' };
+        tbody.innerHTML = txs.map((t, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><strong>${t.memberName}</strong></td>
+            <td>${t.bookTitle}</td>
+            <td style="color:var(--muted);font-size:.85rem;">${t.issueDate}</td>
+            <td style="color:var(--muted);font-size:.85rem;">${t.dueDate}</td>
+            <td><span class="badge ${statusBadge[t.status] || 'badge-gold'}">${t.status}</span></td>
+          </tr>
+        `).join('');
+      })
+      .catch(() => {
+        document.getElementById('txTableBody').innerHTML =
+          '<tr><td colspan="6" style="text-align:center;color:var(--danger);padding:2rem;">⚠️ Cannot connect to backend</td></tr>';
+      });
+  }
+
+  function issueBook() {
+    const memberId  = document.getElementById('txMember').value;
+    const bookId    = document.getElementById('txBook').value;
+    const issueDate = document.getElementById('txDate').value;
+    const dueDate   = document.getElementById('txDue').value;
+
+    if (!memberId || !bookId) { showAlert('Please select both a member and a book.', 'error'); return; }
+    if (!dueDate || dueDate <= issueDate) { showAlert('Due date must be after issue date.', 'error'); return; }
+
+    fetch(API + '/transactions/issue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        memberId:  parseInt(memberId),
+        bookId:    parseInt(bookId),
+        issuedBy:  session?.userId || 1,
+        issueDate, dueDate
+      })
+    })
+    .then(r => r.json())
+    .then(d => {
+      showAlert(d.message || d.error, d.error ? 'error' : 'success');
+      refreshAll();
+    })
+    .catch(e => showAlert('Error: ' + e.message, 'error'));
+  }
+
+  function returnBook() {
+    const txId = document.getElementById('returnTx').value;
+    if (!txId) { showAlert('Please select a transaction to return.', 'error'); return; }
+
+    fetch(API + '/transactions/return/' + txId + '?userId=' + (session?.userId || 1), { method: 'POST' })
+      .then(r => r.json())
+      .then(d => {
+        showAlert(d.message || d.error, d.error ? 'error' : 'success');
+        refreshAll();
+      })
+      .catch(e => showAlert('Error: ' + e.message, 'error'));
+  }
+
+  function refreshAll() {
+    loadMemberDropdown();
+    loadBookDropdown();
+    loadReturnDropdown();
+    loadTransactions();
+  }
+
+  refreshAll();
+</script>
+</body>
+</html>
